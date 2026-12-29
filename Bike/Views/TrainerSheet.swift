@@ -1,0 +1,82 @@
+import SwiftUI
+
+struct TrainerSheet: View {
+    @EnvironmentObject private var trainer: TrainerManager
+    @Environment(\.theme) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                HUDLabel(text: "Connect trainer", size: 16, color: theme.primary)
+                Spacer()
+                if trainer.isScanning { ProgressView().controlSize(.small) }
+                Button("Close") { dismiss() }.buttonStyle(HUDButtonStyle())
+            }
+
+            #if os(macOS)
+            section("ANT+ USB stick") {
+                row(
+                    title: trainer.antStickPresent ? "ANT+ stick detected" : "No ANT+ stick found",
+                    detail: "Garmin ANT USB2 / ANT USB-m · FE-C trainer + HR strap",
+                    enabled: trainer.antStickPresent
+                ) {
+                    trainer.connectANT()
+                    dismiss()
+                }
+            }
+
+            #endif
+
+            section("Bluetooth") {
+                if trainer.discovered.isEmpty {
+                    Text(scanText).font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
+                }
+                ForEach(trainer.discovered) { d in
+                    row(title: d.name, detail: [d.protocols, "\(d.rssi) dBm"].filter { !$0.isEmpty }.joined(separator: " · ")) {
+                        trainer.connect(d.id)
+                        dismiss()
+                    }
+                }
+            }
+
+            section("No hardware") {
+                row(title: "Demo trainer", detail: "Simulated power — follows ERG targets") {
+                    trainer.connectDemo()
+                    dismiss()
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(24)
+        .sheetContainer(width: 560)
+        .background(HUDBackground())
+        .onAppear { trainer.startScan() }
+        .onDisappear { trainer.stopScan() }
+    }
+
+    private var scanText: String {
+        if case .unavailable(let why) = trainer.status { return why }
+        return "Searching… pedal to wake the trainer."
+    }
+
+    private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HUDLabel(text: title)
+            content()
+        }
+    }
+
+    private func row(title: String, detail: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(theme.labelFont(14)).foregroundStyle(theme.primary)
+                Text(detail).font(theme.labelFont(11)).foregroundStyle(theme.dim)
+            }
+            Spacer()
+            Button("Connect", action: action).buttonStyle(HUDButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.4)
+        }
+        .hudPanel(padding: 12)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
