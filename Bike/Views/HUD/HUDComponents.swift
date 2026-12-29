@@ -639,11 +639,16 @@ struct InkGauge: View {
                 } else {
                     Rectangle().fill(theme.primary.opacity(0.6)).frame(width: 1.5, height: 16).offset(x: x(Double(ftp)))
                 }
+                // Red off target; on target it turns the band's green, edged in the background
+                // colour so it still reads against the band.
+                let onTarget = target?.contains(power) ?? false
                 Rectangle()
-                    .fill(theme.markerColor)
+                    .fill(onTarget ? theme.inZone : theme.markerColor)
+                    .overlay(Rectangle().stroke(theme.background, lineWidth: onTarget ? 2.5 : 0))
                     .frame(width: seal, height: seal)
                     .offset(x: x(Double(power)) - seal / 2)
                     .animation(.linear(duration: 0.1), value: power)
+                    .animation(.easeOut(duration: 0.25), value: onTarget)
             }
             .frame(height: geo.size.height)
         }
