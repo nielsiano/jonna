@@ -12,8 +12,8 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshots/ride-wout-dark.png" alt="Free ride on the mountain route, Wout dark" width="900">
-  <br><sub>Free ride on the mountain route · Wout, dark</sub>
+  <img src="docs/screenshots/ride-mountain.png" alt="Free ride on the mountain route, Wout light" width="900">
+  <br><sub>Free ride on the mountain route · Wout, light</sub>
 </p>
 
 <br>
@@ -65,6 +65,13 @@ paste it in **Settings → ANT+**.
 - `⌘ ,` settings
 
 ## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/ride-wout.png" alt="VO2max workout, Wout light" width="900">
+  <br><sub>VO2max workout · Wout, light</sub>
+</p>
+
+<br>
 
 <p align="center">
   <img src="docs/screenshots/summary.png" alt="Ride summary" width="900">
