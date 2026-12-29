@@ -12,7 +12,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshots/ride-wout.png" alt="Jonna ride screen in the Wout theme" width="900">
+  <img src="docs/screenshots/ride-wout-dark.png" alt="Free ride on the mountain route, Wout dark" width="900">
 </p>
 
 <br>
@@ -72,8 +72,8 @@ paste it in **Settings → ANT+**.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/ride-wout-dark.png" alt="Free ride on the mountain route, Wout dark" width="900">
-  <br><sub>Free ride on the mountain route · Wout, dark</sub>
+  <img src="docs/screenshots/ride-wout.png" alt="VO2max workout, Wout light" width="900">
+  <br><sub>VO2max workout · Wout, light</sub>
 </p>
 
 <br>
