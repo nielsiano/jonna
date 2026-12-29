@@ -5,7 +5,7 @@
 <h1 align="center">Jonna</h1>
 
 <p align="center">
-  A clean and performant HUD and ride tracker for indoor cycling on a smart trainer, over Bluetooth or ANT+.<br>
+  A clean and performant HUD and tracker for indoor cycling on a trainer, over Bluetooth or ANT+.<br>
   Save your rides and export them to Strava or any other platform. Available for macOS, iPad and iPhone.
 </p>
 
