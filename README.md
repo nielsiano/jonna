@@ -5,8 +5,8 @@
 <h1 align="center">Jonna</h1>
 
 <p align="center">
-  A calm, fast power HUD for indoor cycling on a smart trainer, over Bluetooth or ANT+.<br>
-  No fancy cartoon visuals, no lag. Available for macOS, iPad and iPhone.
+  A clean and performant HUD for indoor cycling on a smart trainer, over Bluetooth or ANT+.<br>
+  Available for macOS, iPad and iPhone.
 </p>
 
 <br>
