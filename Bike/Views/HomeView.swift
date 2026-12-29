@@ -187,11 +187,15 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HUDLabel(text: "Trainer")
                 Text(statusText).font(theme.labelFont(15)).foregroundStyle(theme.primary)
+                if let hr = heartRateText {
+                    Text(hr).font(theme.labelFont(12)).foregroundStyle(theme.dim)
+                }
             }
             Spacer()
             if trainer.isConnected {
                 LiveWatts(live: trainer.live)
                 Text("W").font(theme.labelFont(14)).foregroundStyle(theme.dim)
+                Button("Devices") { sheet = .trainer }.buttonStyle(HUDButtonStyle())
                 Button("Disconnect") { trainer.disconnect() }.buttonStyle(HUDButtonStyle())
             } else {
                 Button("Connect") { sheet = .trainer }.buttonStyle(HUDButtonStyle())
@@ -208,6 +212,14 @@ struct HomeView: View {
         case .scanning: "Scanning…"
         case .connecting(let name): "Connecting · \(name)"
         case .connected(let name): trainer.link == .demo ? name : "\(name) · \(trainer.link?.rawValue ?? "")"
+        }
+    }
+
+    private var heartRateText: String? {
+        switch trainer.hrStatus {
+        case .connected(let name): "Heart rate · \(name)"
+        case .connecting(let name): "Heart rate · connecting \(name)"
+        default: nil
         }
     }
 

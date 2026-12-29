@@ -42,6 +42,9 @@ final class TrainerManager: NSObject, ObservableObject {
 
     @Published private(set) var status: Status = .disconnected
     @Published private(set) var discovered: [DiscoveredTrainer] = []
+    /// Bluetooth heart-rate straps, connected alongside the trainer.
+    @Published private(set) var discoveredHR: [DiscoveredTrainer] = []
+    @Published private(set) var hrStatus: Status = .disconnected
     @Published private(set) var link: TrainerLink?
     /// Live power for the display. Deliberately not @Published here: packets arrive several
     /// times a second and should only redraw the views that observe `live`.
@@ -97,6 +100,10 @@ final class TrainerManager: NSObject, ObservableObject {
     private var ant: ANTStick?
     private var demoTimer: Timer?
     private var stickPoll: Timer?
+    private var hrPeripheral: CBPeripheral?
+    private var pendingHRReconnect: UUID?
+    private let lastHRKey = "lastHeartRateStrap"
+    private var lastStrapHeartRate = Date.distantPast
     private var connectTimeout: DispatchWorkItem?
     private var demoPower = 150.0
     private var demoTick = 0.0
@@ -106,6 +113,7 @@ final class TrainerManager: NSObject, ObservableObject {
     func startScan() {
         wantScan = true
         discovered = []
+        discoveredHR = []
         antStickPresent = ANTStick.isPlugged
         if central == nil {
             central = CBCentralManager(delegate: self, queue: nil)
@@ -145,7 +153,12 @@ final class TrainerManager: NSObject, ObservableObject {
 
     /// Reconnects to the trainer used last time, once per launch.
     func reconnectLast() {
-        guard !triedReconnect, link == nil, let last = UserDefaults.standard.string(forKey: lastTrainerKey) else { return }
+        guard !triedReconnect else { return }
+        if let last = UserDefaults.standard.string(forKey: lastHRKey), let id = UUID(uuidString: last) {
+            pendingHRReconnect = id
+            if central == nil { central = CBCentralManager(delegate: self, queue: nil) } else { resumePendingReconnect() }
+        }
+        guard link == nil, let last = UserDefaults.standard.string(forKey: lastTrainerKey) else { triedReconnect = true; return }
         triedReconnect = true
         if last == "ant" {
             if ANTStick.isPlugged { connectANT() }
@@ -156,6 +169,13 @@ final class TrainerManager: NSObject, ObservableObject {
     }
 
     private func resumePendingReconnect() {
+        if let id = pendingHRReconnect, let central, central.state == .poweredOn, hrPeripheral == nil {
+            pendingHRReconnect = nil
+            if let p = central.retrievePeripherals(withIdentifiers: [id]).first {
+                peripherals[id] = p
+                connectHR(id)
+            }
+        }
         guard let id = pendingReconnect, let central, central.state == .poweredOn,
               link == nil, peripheral == nil else { return }   // never take over a live link
         pendingReconnect = nil
@@ -165,7 +185,7 @@ final class TrainerManager: NSObject, ObservableObject {
     }
 
     func connect(_ id: UUID) {
-        guard let p = peripherals[id] else { return }
+        guard let p = peripherals[id], p != hrPeripheral else { return }
         disconnect()
         UserDefaults.standard.set(id.uuidString, forKey: lastTrainerKey)
         peripheral = p
@@ -183,6 +203,39 @@ final class TrainerManager: NSObject, ObservableObject {
         connectTimeout?.cancel()
         connectTimeout = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
+    }
+
+    // MARK: Heart-rate strap
+
+    func connectHR(_ id: UUID) {
+        guard let p = peripherals[id], p != peripheral else { return }
+        disconnectHR()
+        UserDefaults.standard.set(id.uuidString, forKey: lastHRKey)
+        hrPeripheral = p
+        p.delegate = self
+        hrStatus = .connecting(p.name ?? "Heart rate")
+        central?.connect(p)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self, self.hrPeripheral == p, case .connecting = self.hrStatus else { return }
+            self.hrPeripheral = nil
+            self.central?.cancelPeripheralConnection(p)
+            self.hrStatus = .unavailable("Couldn't reach \(p.name ?? "the strap") · wear it to wake it")
+        }
+    }
+
+    func disconnectHR() {
+        pendingHRReconnect = nil
+        if let p = hrPeripheral {
+            hrPeripheral = nil
+            central?.cancelPeripheralConnection(p)
+        }
+        hrStatus = .disconnected
+    }
+
+    /// Forget the strap so it isn't reconnected on the next launch.
+    func forgetHR() {
+        disconnectHR()
+        UserDefaults.standard.removeObject(forKey: lastHRKey)
     }
 
     func connectANT() {
@@ -357,8 +410,11 @@ final class TrainerManager: NSObject, ObservableObject {
         }
         if let c = s.cadence { cadence = min(254, max(0, c)) }
         if let v = s.speedKmh { speedKmh = v }
-        if let hr = s.heartRate { setHeartRate(hr) }
+        if let hr = s.heartRate, !strapIsLive { setHeartRate(hr) }
     }
+
+    /// A connected strap beats the trainer's or ANT+'s own heart-rate reading.
+    private var strapIsLive: Bool { Date().timeIntervalSince(lastStrapHeartRate) < 5 }
 
     private func setHeartRate(_ bpm: Int) {
         heartRate = bpm
@@ -421,6 +477,14 @@ extension TrainerManager: CBCentralManagerDelegate {
         if services.contains(BLE.ftms) { protocols.append("FTMS") }
         if services.contains(BLE.tacxFEC) { protocols.append("FE-C") }
         if services.contains(BLE.cyclingPower) { protocols.append("Power") }
+        let isTrainer = services.contains(BLE.ftms) || services.contains(BLE.tacxFEC)
+        if services.contains(BLE.heartRate) && !isTrainer {
+            peripherals[p.identifier] = p
+            let item = DiscoveredTrainer(id: p.identifier, name: name.isEmpty ? "Heart-rate strap" : name,
+                                         rssi: rssi.intValue, protocols: "Heart rate")
+            if let i = discoveredHR.firstIndex(where: { $0.id == item.id }) { discoveredHR[i] = item } else { discoveredHR.append(item) }
+            return
+        }
         let trainerNames = ["tacx", "neo", "flux", "flow", "kickr", "wahoo", "elite", "saris"]
         guard !protocols.isEmpty || trainerNames.contains(where: name.lowercased().contains) else { return }
 
@@ -439,10 +503,16 @@ extension TrainerManager: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
+        if p == hrPeripheral { p.discoverServices([BLE.heartRate]); return }
         p.discoverServices([BLE.ftms, BLE.tacxFEC, BLE.cyclingPower, BLE.heartRate])
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?) {
+        if p == hrPeripheral {
+            hrPeripheral = nil
+            hrStatus = .unavailable("Could not connect to \(p.name ?? "strap")")
+            return
+        }
         guard p == peripheral else { return }
         peripheral = nil
         status = .unavailable("Could not connect to \(p.name ?? "trainer")")
@@ -450,6 +520,11 @@ extension TrainerManager: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         // Unexpected drop: keep trying. A user disconnect clears `peripheral` first.
+        if p == hrPeripheral {
+            hrStatus = .connecting(p.name ?? "Heart rate")
+            central.connect(p)
+            return
+        }
         guard p == peripheral else { return }
         ftmsControl = nil
         fecWrite = nil
@@ -463,6 +538,18 @@ extension TrainerManager: CBPeripheralDelegate {
     func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
         let services = p.services ?? []
         func service(_ id: CBUUID) -> CBService? { services.first { $0.uuid == id } }
+
+        if p == hrPeripheral {
+            guard let s = service(BLE.heartRate) else {
+                hrPeripheral = nil
+                central?.cancelPeripheralConnection(p)
+                hrStatus = .unavailable("\(p.name ?? "Device") has no heart-rate service")
+                return
+            }
+            p.discoverCharacteristics([BLE.heartRateMeasurement], for: s)
+            hrStatus = .connected(p.name ?? "Heart rate")
+            return
+        }
 
         // Prefer FTMS, then Tacx FE-C, then a plain power service.
         if let s = service(BLE.ftms) {
@@ -523,7 +610,14 @@ extension TrainerManager: CBPeripheralDelegate {
         case BLE.indoorBikeData: apply(FTMS.parseIndoorBike(data))
         case BLE.cyclingPowerMeasurement: apply(CyclingPower.parse(data, state: &cpsState), fromCPS: true)
         case BLE.tacxFECRead: apply(FEC.parse(data))
-        case BLE.heartRateMeasurement: if let hr = HeartRate.parse(data) { setHeartRate(hr) }
+        case BLE.heartRateMeasurement:
+            guard let hr = HeartRate.parse(data) else { break }
+            if p == hrPeripheral {
+                lastStrapHeartRate = Date()
+                setHeartRate(hr)
+            } else if !strapIsLive {
+                setHeartRate(hr)
+            }
         case BLE.ftmsControlPoint: handleFTMSResponse(data)
         default: break
         }

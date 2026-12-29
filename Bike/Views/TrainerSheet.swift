@@ -8,7 +8,7 @@ struct TrainerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                HUDLabel(text: "Connect trainer", size: 16, color: theme.primary)
+                HUDLabel(text: "Devices", size: 16, color: theme.primary)
                 Spacer()
                 if trainer.isScanning { ProgressView().controlSize(.small) }
                 Button("Close") { dismiss() }.buttonStyle(HUDButtonStyle())
@@ -28,7 +28,7 @@ struct TrainerSheet: View {
 
             #endif
 
-            section("Bluetooth") {
+            section("Trainer · Bluetooth") {
                 if trainer.discovered.isEmpty {
                     Text(scanText).font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
                 }
@@ -36,6 +36,24 @@ struct TrainerSheet: View {
                     row(title: d.name, detail: [d.protocols, "\(d.rssi) dBm"].filter { !$0.isEmpty }.joined(separator: " · ")) {
                         trainer.connect(d.id)
                         dismiss()
+                    }
+                }
+            }
+
+            section("Heart rate · Bluetooth") {
+                if case .connected(let name) = trainer.hrStatus {
+                    row(title: name, detail: "Connected", button: "Disconnect") { trainer.forgetHR() }
+                } else {
+                    if case .unavailable(let why) = trainer.hrStatus {
+                        Text(why).font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
+                    } else if case .connecting(let name) = trainer.hrStatus {
+                        Text("Connecting · \(name)").font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
+                    } else if trainer.discoveredHR.isEmpty {
+                        Text("Searching… put the strap on to wake it.").font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
+                    }
+                    ForEach(trainer.discoveredHR) { d in
+                        // Stays open after connecting, so the trainer can be picked too.
+                        row(title: d.name, detail: "\(d.rssi) dBm") { trainer.connectHR(d.id) }
                     }
                 }
             }
@@ -67,14 +85,15 @@ struct TrainerSheet: View {
         }
     }
 
-    private func row(title: String, detail: String, enabled: Bool = true, action: @escaping () -> Void) -> some View {
+    private func row(title: String, detail: String, button: String = "Connect", enabled: Bool = true,
+                     action: @escaping () -> Void) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(theme.labelFont(14)).foregroundStyle(theme.primary)
                 Text(detail).font(theme.labelFont(11)).foregroundStyle(theme.dim)
             }
             Spacer()
-            Button("Connect", action: action).buttonStyle(HUDButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.4)
+            Button(button, action: action).buttonStyle(HUDButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.4)
         }
         .hudPanel(padding: 12)
         .fixedSize(horizontal: false, vertical: true)
