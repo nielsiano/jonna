@@ -328,9 +328,8 @@ struct RideView: View {
     private var overlayCard: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return shape
-            .fill(theme.background.opacity(0.97))
+            .fill(theme.background.opacity(0.85))
             .overlay(shape.fill(theme.primary.opacity(0.035)))
-            .overlay(shape.stroke(theme.stroke.opacity(0.6), lineWidth: 1))
             .shadow(color: .black.opacity(0.10), radius: 28, y: 10)
     }
 
@@ -338,7 +337,7 @@ struct RideView: View {
     private func stateOverlay(scale s: CGFloat) -> some View {
         switch session.state {
         case .ready:
-            VStack(spacing: 14) {
+            VStack(spacing: 26) {
                 if let n = startCountdown {
                     Text("\(n)")
                         .font(theme.numberFont(200 * s + 40))
@@ -349,11 +348,12 @@ struct RideView: View {
                     Button(theme.label("Start")) { beginRide() }
                         .buttonStyle(HUDButtonStyle(prominent: true))
                         .scaleEffect(1.4)
+                        .padding(.vertical, 10)   // scaleEffect doesn't grow the layout; reserve the extra height
                     HUDLabel(text: "Space to start · L lap · F full screen · Esc exit full screen", color: theme.dim)
                 }
             }
             .padding(.horizontal, 36)
-            .padding(.vertical, 30)
+            .padding(.vertical, 26)
             .background(overlayCard)
         case .paused, .autoPaused:
             Text(theme.label(session.state == .paused ? "Paused" : "Auto-paused · start pedalling"))
