@@ -13,6 +13,7 @@
 
 <p align="center">
   <img src="docs/screenshots/ride-wout-dark.png" alt="Free ride on the mountain route, Wout dark" width="900">
+  <br><sub>Free ride on the mountain route · Wout, dark</sub>
 </p>
 
 <br>
