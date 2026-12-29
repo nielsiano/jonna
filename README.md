@@ -20,7 +20,6 @@
 
 ## Contents
 
-- [Why](#why)
 - [Features](#features)
 - [Usage](#usage)
 - [Screenshots](#screenshots)
@@ -29,11 +28,6 @@
 - [Your data](#your-data)
 - [Contributing](#contributing)
 - [License](#license)
-
-## Why
-
-Most trainer apps are video games. Jonna is one clear screen that tells you your power, whether
-you're on target and how much is left, updated the moment the trainer reports it.
 
 ## Features
 
