@@ -58,13 +58,10 @@ struct SettingsView: View {
                                          options: [(0.0, "Instant"), (1.0, "1 s"), (3.0, "3 s")])
                             .frame(width: 210)
                     }
-                }
-
-                #if os(macOS)
-                section("ANT+") {
-                    row("Network key", detail: ANT.parseKey(settings.antNetworkKey) == nil
-                        ? "Needed for an ANT+ USB stick · free from thisisant.com"
-                        : "Key added · ANT+ USB stick ready") {
+                    #if os(macOS)
+                    row("ANT+ network key", detail: ANT.parseKey(settings.antNetworkKey) == nil
+                        ? "For an ANT+ USB stick · free from thisisant.com"
+                        : "Key added · USB stick ready") {
                         TextField("16 hex digits", text: $settings.antNetworkKey)
                             .textFieldStyle(.plain)
                             .font(.system(size: 13).monospaced())
@@ -73,8 +70,8 @@ struct SettingsView: View {
                             .frame(width: 210, height: 30)
                             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.primary.opacity(0.07)))
                     }
+                    #endif
                 }
-                #endif
 
                 VStack(alignment: .leading, spacing: 8) {
                     sectionTitle("Appearance")
@@ -101,7 +98,8 @@ struct SettingsView: View {
     }
 
     private func sectionTitle(_ title: String) -> some View {
-        Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.primary)
+        Text(title).font(.system(size: 16, weight: .bold)).foregroundStyle(theme.primary)
+            .padding(.bottom, 2)
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {

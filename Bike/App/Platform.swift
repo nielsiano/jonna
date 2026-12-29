@@ -71,7 +71,7 @@ extension View {
         // Natural height when it fits the window, scrolling when it doesn't.
         ViewThatFits(in: .vertical) {
             self.frame(width: width).fixedSize(horizontal: false, vertical: true)
-            ScrollView { self.frame(width: width) }.frame(width: width)
+            HUDScroll { self.frame(width: width) }.frame(width: width)
         }
         #else
         ScrollView { self }.frame(maxWidth: .infinity, maxHeight: .infinity)

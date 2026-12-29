@@ -72,7 +72,7 @@ enum Snapshots {
             render("ride-narrow", CGSize(width: 820, height: 1000), RideView(session: s2) { _ in })
 
             render("home", CGSize(width: 1728, height: 1117), HomeView { _ in })
-            render("settings", CGSize(width: 600, height: 820), SettingsView())
+            render("settings", CGSize(width: 600, height: 900), SettingsView())
             render("trainer", CGSize(width: 560, height: 600), TrainerSheet())
             render("builder", CGSize(width: 640, height: 900), WorkoutBuilderView(editing: nil) { _ in })
             if let record = s2.finish() {
