@@ -51,22 +51,10 @@ enum PowerMath {
         return Int((Double(seconds) * Double(np) * intensity / (Double(ftp) * 3600) * 100).rounded())
     }
 
-    /// Coggan power zone 1–7.
-    static func zone(watts: Int, ftp: Int) -> Int {
-        guard ftp > 0 else { return 1 }
-        let pct = Double(watts) / Double(ftp)
-        switch pct {
-        case ..<0.56: return 1
-        case ..<0.76: return 2
-        case ..<0.91: return 3
-        case ..<1.06: return 4
-        case ..<1.21: return 5
-        case ..<1.51: return 6
-        default: return 7
-        }
-    }
+    /// Default (Coggan) power zone 1–7; rides use the rider's own zones from Settings.
+    static func zone(watts: Int, ftp: Int) -> Int { Zones.standard.powerZone(watts: watts, ftp: ftp) }
 
-    static let zoneNames = ["", "Recovery", "Endurance", "Tempo", "Threshold", "VO2max", "Anaerobic", "Sprint"]
+    static let zoneNames = [""] + Zones.powerNames
 }
 
 enum Fmt {

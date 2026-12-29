@@ -32,6 +32,7 @@ enum Snapshots {
                     .environmentObject(settings).environmentObject(trainer)
                     .environmentObject(workouts).environmentObject(rides)
                     .environment(\.theme, theme).environment(\.isSnapshot, true)
+                    .defaultAppStorage(sandbox)   // @AppStorage (tabs, goals) never touches the user's own
                     .frame(width: size.width, height: size.height)
                     .preferredColorScheme(dark ? .dark : .light)
                     .environment(\.colorScheme, dark ? .dark : .light)
@@ -72,7 +73,11 @@ enum Snapshots {
             render("ride-narrow", CGSize(width: 820, height: 1000), RideView(session: s2) { _ in })
 
             render("home", CGSize(width: 1728, height: 1117), HomeView { _ in })
-            render("settings", CGSize(width: 600, height: 900), SettingsView())
+            for tab in SettingsView.Tab.allCases {
+                sandbox.set(tab.rawValue, forKey: "settingsTab")
+                render(tab == .general ? "settings" : "settings-\(tab.rawValue.lowercased())",
+                       CGSize(width: 600, height: tab == .zones ? 1100 : 760), SettingsView())
+            }
             render("trainer", CGSize(width: 560, height: 600), TrainerSheet())
             render("builder", CGSize(width: 640, height: 900), WorkoutBuilderView(editing: nil) { _ in })
             if let record = s2.finish() {

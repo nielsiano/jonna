@@ -98,7 +98,10 @@ struct RideSummaryContent: View {
             .fixedSize(horizontal: false, vertical: true)
 
             HStack(alignment: .top, spacing: 12) {
-                zonesPanel
+                VStack(spacing: 12) {
+                    zonesPanel
+                    if ride.samples.contains(where: { $0.heartRate != nil }) { heartZonesPanel }
+                }
                 VStack(spacing: 12) {
                     let alts = ride.samples.compactMap(\.altitude)
                     if alts.count > 1 {
@@ -172,18 +175,30 @@ struct RideSummaryContent: View {
 }
 
 extension RideSummaryContent {
-    /// Time spent in each Coggan power zone, as soft pastel bars that fade to the right.
+    /// Time spent in each power zone (the rider's zones from Settings).
     var zonesPanel: some View {
-        let seconds = (1...7).map { z in ride.watts.filter { PowerMath.zone(watts: $0, ftp: ride.ftp) == z }.count }
+        let seconds = (1...7).map { z in ride.watts.filter { settings.zones.powerZone(watts: $0, ftp: ride.ftp) == z }.count }
+        return zoneBars("Time in power zones", names: Zones.powerNames, seconds: seconds, palette: Array(1...7))
+    }
+
+    /// Time spent in each heart-rate zone; time below Z1 isn't counted.
+    var heartZonesPanel: some View {
+        let zones = ride.samples.compactMap { $0.heartRate.flatMap(settings.zones.heartZone) }
+        let seconds = (1...5).map { z in zones.filter { $0 == z }.count }
+        return zoneBars("Time in heart-rate zones", names: Zones.heartNames, seconds: seconds, palette: [1, 2, 3, 4, 6])
+    }
+
+    /// Soft pastel bars that fade to the right, one per zone.
+    func zoneBars(_ title: String, names: [String], seconds: [Int], palette: [Int]) -> some View {
         let total = max(1, seconds.reduce(0, +))
         let longest = max(1, seconds.max() ?? 1)
         return VStack(alignment: .leading, spacing: 10) {
-            HUDLabel(text: "Time in zones")
-            ForEach(1...7, id: \.self) { z in
+            HUDLabel(text: title)
+            ForEach(1...names.count, id: \.self) { z in
                 let s = seconds[z - 1]
-                let color = ZonePalette.color(zone: z, dark: colorScheme == .dark)
+                let color = ZonePalette.color(zone: palette[z - 1], dark: colorScheme == .dark)
                 HStack(spacing: 12) {
-                    Text("Z\(z) \(PowerMath.zoneNames[z])")
+                    Text("Z\(z) \(names[z - 1])")
                         .font(theme.labelFont(12)).foregroundStyle(theme.label)
                         .frame(width: 110, alignment: .leading)
                     GeometryReader { geo in

@@ -64,6 +64,7 @@ final class RideSession: ObservableObject {
     let ftp: Int
     let riderWeight: Double
     let units: UnitSystem
+    let zones: Zones
     let ergMode: Bool
     let autoPause: Bool
     let soundCues: Bool
@@ -108,6 +109,7 @@ final class RideSession: ObservableObject {
         self.ftp = settings.ftp
         self.riderWeight = settings.riderWeight
         self.units = settings.units
+        self.zones = settings.zones
         self.ergMode = settings.ergMode
         self.autoPause = settings.autoPause
         self.soundCues = settings.soundCues

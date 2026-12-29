@@ -11,7 +11,7 @@ struct PowerHero: View {
     private var s: CGFloat { scale }
     private var watts: Int { live.power }
     private var zone: ZoneStatus { session.zone(for: watts) }
-    private var powerZone: Int { PowerMath.zone(watts: watts, ftp: session.ftp) }
+    private var powerZone: Int { session.zones.powerZone(watts: watts, ftp: session.ftp) }
     private var percentFTP: Int { session.ftp > 0 ? Int((Double(watts) / Double(session.ftp) * 100).rounded()) : 0 }
     private var wattsPerKg: Double { session.riderWeight > 0 ? Double(watts) / session.riderWeight : 0 }
 

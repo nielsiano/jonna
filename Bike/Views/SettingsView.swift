@@ -8,7 +8,9 @@ struct SettingsView: View {
     @Environment(\.theme) private var theme
     @Environment(\.dismissSheet) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("settingsTab") private var tab: Tab = .general
 
+    enum Tab: String, CaseIterable { case general = "General", zones = "Zones", appearance = "Appearance" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,73 +24,152 @@ struct SettingsView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 16)
 
+            SegmentedControl(selection: $tab, options: Tab.allCases.map { ($0, $0.rawValue) })
+                .frame(width: 360)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
             hairline
 
-            VStack(alignment: .leading, spacing: 28) {
-                section("Rider") {
-                    row("FTP", detail: "Functional threshold power — sets all workout targets") {
-                        ValueStepper(value: "\(settings.ftp) W") {
-                            settings.ftp = max(80, settings.ftp - 5)
-                        } plus: {
-                            settings.ftp = min(600, settings.ftp + 5)
-                        }
-                    }
-                    row("Weight", detail: "Used for W/kg and estimated speed") {
-                        // Stored in kg; steps by one of whichever unit is shown.
-                        let step = settings.units == .metric ? 1 : 1 / UnitSystem.poundsPerKg
-                        ValueStepper(value: "\(Int(settings.units.weight(settings.riderWeight).rounded())) \(settings.units.weightUnit)") {
-                            settings.riderWeight = max(35, settings.riderWeight - step)
-                        } plus: {
-                            settings.riderWeight = min(150, settings.riderWeight + step)
-                        }
-                    }
-                    row("Units", detail: "Distance, speed, elevation and weight") {
-                        SegmentedControl(selection: $settings.units,
-                                         options: [(.metric, "Metric"), (.imperial, "Imperial")])
-                            .frame(width: 210)
-                    }
-                }
-
-                section("Riding") {
-                    toggleRow("ERG mode", detail: "Trainer holds the target power in workouts", isOn: $settings.ergMode)
-                    toggleRow("Auto-pause", detail: "Pause the clock when you stop pedalling", isOn: $settings.autoPause)
-                    toggleRow("Sound cues", detail: "Beeps before each workout step and on laps", isOn: $settings.soundCues)
-                    row("Power display", detail: "Averaging on the big number") {
-                        SegmentedControl(selection: $settings.powerSmoothing,
-                                         options: [(0.0, "Instant"), (1.0, "1 s"), (3.0, "3 s")])
-                            .frame(width: 210)
-                    }
-                    #if os(macOS)
-                    row("ANT+ network key", detail: ANT.parseKey(settings.antNetworkKey) == nil
-                        ? "For an ANT+ USB stick · free from thisisant.com"
-                        : "Key added · USB stick ready") {
-                        TextField("16 hex digits", text: $settings.antNetworkKey)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 13).monospaced())
-                            .foregroundStyle(theme.primary)
-                            .padding(.horizontal, 10)
-                            .frame(width: 210, height: 30)
-                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.primary.opacity(0.07)))
-                    }
-                    #endif
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    sectionTitle("Appearance")
-                    row("Mode", detail: "Follow macOS, or always light or dark") {
-                        SegmentedControl(selection: $settings.appearance,
-                                         options: [("system", "System"), ("light", "Light"), ("dark", "Dark")])
-                            .frame(width: 210)
-                    }
-                    HStack(spacing: 12) {
-                        ForEach(Themes.all) { themeOption($0) }
-                    }
+            Group {
+                switch tab {
+                case .general: generalTab
+                case .zones: zonesTab
+                case .appearance: appearanceTab
                 }
             }
-            .padding(24)
         }
         .sheetContainer(width: 600)
         .background(theme.background)
+    }
+
+    // MARK: - Tabs
+
+    private var generalTab: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            section("Rider") {
+                row("FTP", detail: "Functional threshold power — sets all workout targets") {
+                    ValueStepper(value: "\(settings.ftp) W") {
+                        settings.ftp = max(80, settings.ftp - 5)
+                    } plus: {
+                        settings.ftp = min(600, settings.ftp + 5)
+                    }
+                }
+                row("Weight", detail: "Used for W/kg and estimated speed") {
+                    // Stored in kg; steps by one of whichever unit is shown.
+                    let step = settings.units == .metric ? 1 : 1 / UnitSystem.poundsPerKg
+                    ValueStepper(value: "\(Int(settings.units.weight(settings.riderWeight).rounded())) \(settings.units.weightUnit)") {
+                        settings.riderWeight = max(35, settings.riderWeight - step)
+                    } plus: {
+                        settings.riderWeight = min(150, settings.riderWeight + step)
+                    }
+                }
+                row("Units", detail: "Distance, speed, elevation and weight") {
+                    SegmentedControl(selection: $settings.units,
+                                     options: [(.metric, "Metric"), (.imperial, "Imperial")])
+                        .frame(width: 210)
+                }
+            }
+
+            section("Riding") {
+                toggleRow("ERG mode", detail: "Trainer holds the target power in workouts", isOn: $settings.ergMode)
+                toggleRow("Auto-pause", detail: "Pause the clock when you stop pedalling", isOn: $settings.autoPause)
+                toggleRow("Sound cues", detail: "Beeps before each workout step and on laps", isOn: $settings.soundCues)
+                row("Power display", detail: "Averaging on the big number") {
+                    SegmentedControl(selection: $settings.powerSmoothing,
+                                     options: [(0.0, "Instant"), (1.0, "1 s"), (3.0, "3 s")])
+                        .frame(width: 210)
+                }
+                #if os(macOS)
+                row("ANT+ network key", detail: ANT.parseKey(settings.antNetworkKey) == nil
+                    ? "For an ANT+ USB stick · free from thisisant.com"
+                    : "Key added · USB stick ready") {
+                    TextField("16 hex digits", text: $settings.antNetworkKey)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13).monospaced())
+                        .foregroundStyle(theme.primary)
+                        .padding(.horizontal, 10)
+                        .frame(width: 210, height: 30)
+                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.primary.opacity(0.07)))
+                }
+                #endif
+            }
+        }
+        .padding(24)
+    }
+
+    private var appearanceTab: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Appearance")
+                row("Mode", detail: "Follow macOS, or always light or dark") {
+                    SegmentedControl(selection: $settings.appearance,
+                                     options: [("system", "System"), ("light", "Light"), ("dark", "Dark")])
+                        .frame(width: 210)
+                }
+                HStack(spacing: 12) {
+                    ForEach(Themes.all) { themeOption($0) }
+                }
+            }
+        }
+        .padding(24)
+    }
+
+    private var zonesTab: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            section("Power zones") {
+                ForEach(1...7, id: \.self) { z in
+                    let range = settings.zones.powerRange(z)
+                    let watts = { (pct: Int) in Int((Double(settings.ftp) * Double(pct) / 100).rounded()) }
+                    let detail = range.high.map { "\(range.low)–\($0)% of FTP · \(watts(range.low))–\(watts($0)) W" }
+                        ?? "Above \(range.low - 1)% of FTP · \(watts(range.low))+ W"
+                    row("Z\(z) \(Zones.powerNames[z - 1])", detail: detail) {
+                        if z < 7 {
+                            ValueStepper(value: "\(settings.zones.powerBounds[z - 1])%") {
+                                settings.zones.setPowerBound(z - 1, to: settings.zones.powerBounds[z - 1] - 1)
+                            } plus: {
+                                settings.zones.setPowerBound(z - 1, to: settings.zones.powerBounds[z - 1] + 1)
+                            }
+                        }
+                    }
+                }
+                resetRow("Coggan's seven zones, from your FTP") {
+                    settings.zones.powerBounds = Zones.defaultPowerBounds
+                }
+            }
+
+            section("Heart-rate zones") {
+                row("Max heart rate", detail: "Your highest measured heart rate; zones are a share of it") {
+                    ValueStepper(value: "\(settings.zones.maxHR) bpm") {
+                        settings.zones.maxHR = max(120, settings.zones.maxHR - 1)
+                    } plus: {
+                        settings.zones.maxHR = min(230, settings.zones.maxHR + 1)
+                    }
+                }
+                ForEach(1...5, id: \.self) { z in
+                    let range = settings.zones.heartRange(z)
+                    row("Z\(z) \(Zones.heartNames[z - 1])",
+                        detail: "\(range.low)–\(range.high)% of max · \(settings.zones.bpm(range.low))–\(settings.zones.bpm(range.high) - (z < 5 ? 1 : 0)) bpm") {
+                        ValueStepper(value: "from \(settings.zones.heartBounds[z - 1])%") {
+                            settings.zones.setHeartBound(z - 1, to: settings.zones.heartBounds[z - 1] - 1)
+                        } plus: {
+                            settings.zones.setHeartBound(z - 1, to: settings.zones.heartBounds[z - 1] + 1)
+                        }
+                    }
+                }
+                resetRow("Five zones at 50, 60, 70, 80 and 90% of max") {
+                    settings.zones.heartBounds = Zones.defaultHeartBounds
+                }
+            }
+        }
+        .padding(24)
+    }
+
+    private func resetRow(_ detail: String, action: @escaping () -> Void) -> some View {
+        row("Defaults", detail: detail) {
+            Button("Reset", action: action).buttonStyle(SettingsButtonStyle())
+        }
     }
 
     // MARK: - Building blocks

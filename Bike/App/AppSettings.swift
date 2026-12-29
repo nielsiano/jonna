@@ -12,6 +12,13 @@ final class AppSettings: ObservableObject {
     /// Seconds of averaging on the big power number. 0 = every trainer packet, instantly.
     @Published var powerSmoothing: Double { didSet { defaults.set(powerSmoothing, forKey: "powerSmoothing") } }
 
+    @Published var zones: Zones {
+        didSet {
+            defaults.set(zones.powerBounds, forKey: "powerZones")
+            defaults.set(zones.heartBounds, forKey: "heartZones")
+            defaults.set(zones.maxHR, forKey: "maxHR")
+        }
+    }
     @Published var units: UnitSystem { didSet { defaults.set(units.rawValue, forKey: "units") } }
 
     /// Hex ANT+ network key (Mac ANT+ stick only), see `ANT.networkKey`.
@@ -37,6 +44,11 @@ final class AppSettings: ObservableObject {
         riderWeight = defaults.object(forKey: "riderWeight") as? Double ?? 75
         appearance = defaults.string(forKey: "appearance") ?? "system"
         antNetworkKey = defaults.string(forKey: ANT.networkKeyDefaultsKey) ?? ""
+        var zones = Zones()
+        if let p = defaults.array(forKey: "powerZones") as? [Int], p.count == Zones.defaultPowerBounds.count { zones.powerBounds = p }
+        if let h = defaults.array(forKey: "heartZones") as? [Int], h.count == Zones.defaultHeartBounds.count { zones.heartBounds = h }
+        if let m = defaults.object(forKey: "maxHR") as? Int { zones.maxHR = m }
+        self.zones = zones
         units = defaults.string(forKey: "units").flatMap(UnitSystem.init) ?? .metric
         let storedTheme = defaults.string(forKey: "themeID") ?? Themes.wout.id
         themeID = Themes.all.contains { $0.id == storedTheme } ? storedTheme : Themes.wout.id   // removed themes → Wout

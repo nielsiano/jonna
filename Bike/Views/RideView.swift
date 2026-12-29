@@ -311,7 +311,7 @@ struct RideView: View {
             AnyView(MetricView(
                 label: "Heart rate", value: session.heartRate.map(String.init) ?? "--", unit: "bpm", size: size,
                 color: session.heartRate == nil ? theme.dim : nil,
-                footnote: session.avgHeartRate.map { "\($0) bpm avg" }
+                footnote: heartRateFootnote
             )),
         ]
         let rows = stride(from: 0, to: tiles.count, by: columns).map { Array(tiles[$0..<min($0 + columns, tiles.count)]) }
@@ -322,6 +322,14 @@ struct RideView: View {
                 }
             }
         }
+    }
+
+    /// Heart-rate zone (from Settings) plus the ride average.
+    private var heartRateFootnote: String? {
+        let zone = session.heartRate.flatMap(session.zones.heartZone).map { "Z\($0) \(Zones.heartNames[$0 - 1])" }
+        let avg = session.avgHeartRate.map { "\($0) bpm avg" }
+        let parts = [zone, avg].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// A soft card so start/pause overlays lift slightly off the HUD behind them.

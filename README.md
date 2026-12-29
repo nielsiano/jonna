@@ -39,6 +39,7 @@
 - **Metrics:** power, NP, IF, TSS, W/kg, speed, distance, cadence, heart rate and kcal.
 - **Ride summary** with zones, charts, best efforts and an FTP estimate.
 - **History and Strava export** (TCX).
+- **Your own zones:** power zones from FTP and heart-rate zones from max HR, with sensible defaults.
 - **Metric or imperial** units.
 - **Themes:** Wout (default), Clear, Carbon and Monolith, each in light and dark. Switch any time in Settings.
 
