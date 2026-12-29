@@ -7,7 +7,6 @@ struct Logo: View {
     @Binding var played: Bool
     @Environment(\.theme) private var theme
     @Environment(\.isSnapshot) private var isSnapshot
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var inked = 0          // letters shown
     @State private var lineDrawn = false
     @State private var stamped = false
@@ -36,12 +35,12 @@ struct Logo: View {
             }
             .fixedSize()
             // One clockwise turn every 12 s, driven by the clock so it never stutters or resets.
-            TimelineView(.animation(paused: isSnapshot || reduceMotion)) { context in
+            TimelineView(.animation(paused: isSnapshot)) { context in
                 let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12) / 12
                 Rectangle()
                     .fill(theme.markerColor)
                     .frame(width: 12, height: 12)
-                    .rotationEffect(.degrees(isSnapshot || reduceMotion ? 0 : turn * 360))
+                    .rotationEffect(.degrees(isSnapshot ? 0 : turn * 360))
             }
             .scaleEffect(stamped ? 1 : 1.6)
             .opacity(stamped ? 1 : 0)
