@@ -105,6 +105,7 @@ final class TrainerManager: NSObject, ObservableObject {
     private let lastHRKey = "lastHeartRateStrap"
     private var lastStrapHeartRate = Date.distantPast
     private var connectTimeout: DispatchWorkItem?
+    private var scanWindow: DispatchWorkItem?
     private var demoPower = 150.0
     private var demoTick = 0.0
 
@@ -134,6 +135,7 @@ final class TrainerManager: NSObject, ObservableObject {
     func stopScan() {
         wantScan = false
         isScanning = false
+        scanWindow?.cancel()
         stickPoll?.invalidate()
         stickPoll = nil
         central?.stopScan()
@@ -149,6 +151,17 @@ final class TrainerManager: NSObject, ObservableObject {
         default: break
         }
         central.scanForPeripherals(withServices: nil)
+        // Search for a while, then stop; the picker offers "Search again".
+        let window = DispatchWorkItem { [weak self] in
+            guard let self, self.isScanning else { return }
+            self.wantScan = false
+            self.isScanning = false
+            self.central?.stopScan()
+            if self.status == .scanning { self.status = .disconnected }
+        }
+        scanWindow?.cancel()
+        scanWindow = window
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: window)
     }
 
     /// Reconnects to the trainer used last time, once per launch.

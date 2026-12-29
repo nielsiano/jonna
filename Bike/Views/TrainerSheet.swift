@@ -10,7 +10,9 @@ struct TrainerSheet: View {
             HStack {
                 HUDLabel(text: "Devices", size: 16, color: theme.primary)
                 Spacer()
-                if trainer.isScanning { ProgressView().controlSize(.small) }
+                if !trainer.isScanning {
+                    Button("Search again") { trainer.startScan() }.buttonStyle(HUDButtonStyle())
+                }
                 Button("Close") { dismiss() }.buttonStyle(HUDButtonStyle())
             }
 
@@ -49,7 +51,8 @@ struct TrainerSheet: View {
                     } else if case .connecting(let name) = trainer.hrStatus {
                         Text("Connecting · \(name)").font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
                     } else if trainer.discoveredHR.isEmpty {
-                        Text("Searching… put the strap on to wake it.").font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
+                        Text(trainer.isScanning ? "Searching… put the strap on to wake it."
+                                                : "No strap found · put it on, then search again.").font(theme.labelFont(13)).foregroundStyle(theme.dim).padding(.vertical, 6)
                     }
                     ForEach(trainer.discoveredHR) { d in
                         // Stays open after connecting, so the trainer can be picked too.
@@ -75,7 +78,8 @@ struct TrainerSheet: View {
 
     private var scanText: String {
         if case .unavailable(let why) = trainer.status { return why }
-        return "Searching… pedal to wake the trainer."
+        return trainer.isScanning ? "Searching… pedal to wake the trainer."
+                                  : "No trainer found · pedal to wake it, then search again."
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
