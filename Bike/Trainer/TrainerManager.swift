@@ -96,6 +96,8 @@ final class TrainerManager: NSObject, ObservableObject {
     private var resendTimer: Timer?
     private var ant: ANTStick?
     private var demoTimer: Timer?
+    private var stickPoll: Timer?
+    private var connectTimeout: DispatchWorkItem?
     private var demoPower = 150.0
     private var demoTick = 0.0
 
@@ -110,11 +112,22 @@ final class TrainerManager: NSObject, ObservableObject {
         } else {
             beginScanIfReady()
         }
+        // Notice an ANT+ stick plugged in while the picker is open.
+        stickPoll?.invalidate()
+        let t = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            let present = ANTStick.isPlugged
+            if present != self.antStickPresent { self.antStickPresent = present }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        stickPoll = t
     }
 
     func stopScan() {
         wantScan = false
         isScanning = false
+        stickPoll?.invalidate()
+        stickPoll = nil
         central?.stopScan()
         if status == .scanning { status = .disconnected }
     }
@@ -159,6 +172,17 @@ final class TrainerManager: NSObject, ObservableObject {
         p.delegate = self
         status = .connecting(p.name ?? "Trainer")
         central?.connect(p)
+        // CoreBluetooth never gives up on its own; a trainer that's asleep or held by another
+        // app would leave us "connecting" forever.
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.peripheral == p, case .connecting = self.status else { return }
+            self.peripheral = nil
+            self.central?.cancelPeripheralConnection(p)
+            self.status = .unavailable("Couldn't reach \(p.name ?? "the trainer") · pedal to wake it, or close other apps using it")
+        }
+        connectTimeout?.cancel()
+        connectTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
     }
 
     func connectANT() {
@@ -201,6 +225,7 @@ final class TrainerManager: NSObject, ObservableObject {
         central?.stopScan()
         demoTimer?.invalidate()
         demoTimer = nil
+        connectTimeout?.cancel()
         ant?.stop()
         ant = nil
         if let p = peripheral {
@@ -464,6 +489,7 @@ extension TrainerManager: CBPeripheralDelegate {
             status = .unavailable("\(name) has no trainer service")
             return
         }
+        connectTimeout?.cancel()
         status = .connected(p.name ?? "Trainer")
     }
 
