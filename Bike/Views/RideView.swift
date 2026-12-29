@@ -247,7 +247,7 @@ struct RideView: View {
                         .font(theme.labelFont(20 * s + 4)).foregroundStyle(theme.inZone)
                 }
                 WorkoutProfile(workout: workout, time: session.workoutTime, currentIndex: session.position?.index,
-                               zoneColors: true)
+                               zoneColors: true, ftp: session.ftp, scale: session.intensity)
             }
             .hudPanel()
         } else if !session.route.isFlat {

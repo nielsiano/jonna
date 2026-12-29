@@ -151,7 +151,7 @@ struct WorkoutBuilderView: View {
                             .font(.system(size: 12).monospacedDigit())
                             .foregroundStyle(theme.dim)
                     }
-                    WorkoutProfile(workout: workout, zoneColors: true)
+                    WorkoutProfile(workout: workout, zoneColors: true, ftp: settings.ftp)
                         .frame(height: 80)
                 }
             }

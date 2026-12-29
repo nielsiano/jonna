@@ -349,7 +349,7 @@ struct HomeView: View {
                     Text(Fmt.duration(w.duration)).font(theme.labelFont(12)).foregroundStyle(theme.accent)
                 }
                 Text(w.summary).font(theme.labelFont(11)).foregroundStyle(theme.dim).lineLimit(2, reservesSpace: true)
-                WorkoutProfile(workout: w, zoneColors: true).frame(height: 40)
+                WorkoutProfile(workout: w, zoneColors: true, ftp: settings.ftp).frame(height: 40)
                 Text("TSS \(w.plannedTSS) · \(Int(Double(settings.ftp) * (w.steps.map(\.high).max() ?? 1))) W peak")
                     .font(theme.labelFont(10))
                     .foregroundStyle(theme.dim)

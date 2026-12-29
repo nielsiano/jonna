@@ -317,8 +317,66 @@ struct WorkoutProfile: View {
     var time: Int?
     var currentIndex: Int?
     var zoneColors = false   // colour each step by its power zone (subtle pastels)
+    /// With an FTP, hovering a bar highlights it and shows that step's watts.
+    var ftp: Int?
+    var scale = 1.0
+    @State private var hovered: Int?
+
+    /// Step under a horizontal position, using the same proportional widths as the bars.
+    private func step(at x: CGFloat, width: CGFloat) -> Int? {
+        let total = Double(max(1, workout.duration))
+        var edge: CGFloat = 0
+        for (i, step) in workout.steps.enumerated() {
+            edge += width * CGFloat(Double(step.duration) / total)
+            if x < edge { return i }
+        }
+        return nil
+    }
 
     var body: some View {
+        // Hover is tracked on the bars themselves (not a gesture), so taps still reach a parent button.
+        GeometryReader { geo in
+            bars
+                .onContinuousHover { phase in
+                    guard ftp != nil else { return }
+                    switch phase {
+                    case .active(let p): hovered = step(at: p.x, width: geo.size.width)
+                    case .ended: hovered = nil
+                    }
+                }
+                .overlay {
+                    if let i = hovered, let ftp, workout.steps.indices.contains(i) {
+                        tooltip(i, ftp: ftp, size: geo.size)
+                    }
+                }
+        }
+    }
+
+    private func tooltip(_ i: Int, ftp: Int, size: CGSize) -> some View {
+        let step = workout.steps[i]
+        let total = Double(max(1, workout.duration))
+        let start = size.width * CGFloat(Double(workout.startOfStep(i)) / total)
+        let mid = start + size.width * CGFloat(Double(step.duration) / total) / 2
+        let peak = max(1.2, workout.steps.map(\.high).max() ?? 1)
+        let top = size.height * CGFloat(1 - step.mid / peak)
+        let watts = step.watts(ftp: ftp, scale: scale)
+        let range = watts.lowerBound == watts.upperBound ? "\(watts.lowerBound) W" : "\(watts.lowerBound)–\(watts.upperBound) W"
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(range).font(.system(size: 12, weight: .semibold).monospacedDigit())
+            Text("\(step.name) · \(Fmt.clock(step.duration))").font(.system(size: 10))
+                .foregroundStyle(theme.background.opacity(0.75))
+        }
+        .foregroundStyle(theme.background)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.primary))
+        .fixedSize()
+        // Centred above the bar, kept inside the chart's width.
+        .position(x: min(max(mid, 60), size.width - 60), y: top - 24)
+        .allowsHitTesting(false)
+    }
+
+    private var bars: some View {
         Canvas { ctx, size in
             let total = Double(max(1, workout.duration))
             let peak = max(1.2, workout.steps.map(\.high).max() ?? 1)
@@ -329,14 +387,19 @@ struct WorkoutProfile: View {
                 let rect = CGRect(x: x, y: size.height - h, width: max(1, w - 1), height: h)
                 let done = time.map { Double($0) >= Double(workout.startOfStep(i) + step.duration) } ?? false
                 let current = i == currentIndex
+                if i == hovered {
+                    ctx.fill(Path(rect), with: .color(theme.primary.opacity(0.12)))
+                }
                 if zoneColors {
                     let tint = ZonePalette.color(intensity: step.mid, dark: colorScheme == .dark)
-                    let opacity = current ? 1 : done ? 0.75 : 0.85
+                    let opacity = current || i == hovered ? 1 : done ? 0.75 : 0.85
                     // Bars fade towards the baseline, echoing the power chart.
                     ctx.fill(Path(rect), with: .linearGradient(
                         Gradient(colors: [tint.opacity(opacity), tint.opacity(opacity * 0.35)]),
                         startPoint: CGPoint(x: 0, y: rect.minY), endPoint: CGPoint(x: 0, y: size.height)))
-                    if current { ctx.stroke(Path(rect), with: .color(theme.primary.opacity(0.7)), lineWidth: 1) }
+                    if current || i == hovered {
+                        ctx.stroke(Path(rect), with: .color(theme.primary.opacity(i == hovered ? 0.9 : 0.7)), lineWidth: 1)
+                    }
                 } else if theme.panelStyle == .hairline {
                     // Line-art variant: faint fill, hairline top edge, current step outlined.
                     ctx.fill(Path(rect), with: .color(theme.primary.opacity(current ? 0.16 : done ? 0.08 : 0.04)))
