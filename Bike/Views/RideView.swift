@@ -324,6 +324,16 @@ struct RideView: View {
         }
     }
 
+    /// A soft card so start/pause overlays lift slightly off the HUD behind them.
+    private var overlayCard: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return shape
+            .fill(theme.background.opacity(0.97))
+            .overlay(shape.fill(theme.primary.opacity(0.035)))
+            .overlay(shape.stroke(theme.stroke.opacity(0.6), lineWidth: 1))
+            .shadow(color: .black.opacity(0.10), radius: 28, y: 10)
+    }
+
     @ViewBuilder
     private func stateOverlay(scale s: CGFloat) -> some View {
         switch session.state {
@@ -342,16 +352,18 @@ struct RideView: View {
                     HUDLabel(text: "Space to start · L lap · F full screen · Esc exit full screen", color: theme.dim)
                 }
             }
-            .padding(30)
-            .background(theme.background.opacity(0.85))
+            .padding(.horizontal, 36)
+            .padding(.vertical, 30)
+            .background(overlayCard)
         case .paused, .autoPaused:
             Text(theme.label(session.state == .paused ? "Paused" : "Auto-paused · start pedalling"))
                 .font(theme.labelFont(30 * s + 8))
                 .tracking(theme.labelTracking * 2)
                 .foregroundStyle(theme.accent)
                 .glow(theme.accent, theme)
-                .padding(24)
-                .background(theme.background.opacity(0.85))
+                .padding(.horizontal, 32)
+                .padding(.vertical, 24)
+                .background(overlayCard)
                 .allowsHitTesting(false)
         default:
             EmptyView()

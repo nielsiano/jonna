@@ -52,6 +52,10 @@ enum Snapshots {
             render("ride-workout", CGSize(width: 1440, height: 900), RideView(session: s1) { _ in })
             _ = s1.finish()
 
+            let s0 = RideSession(workout: vo2, route: Routes.flat, goal: workoutRide.goal, settings: settings, trainer: trainer)
+            render("ride-ready", CGSize(width: 1440, height: 900), RideView(session: s0) { _ in })
+            _ = s0.finish()
+
             let s3 = RideSession(workout: vo2, route: Routes.flat, goal: workoutRide.goal, settings: settings, trainer: trainer)
             s3.start()
             s3.debugFastForward(seconds: 13 * 60 - 7)   // 7 s before the first interval
