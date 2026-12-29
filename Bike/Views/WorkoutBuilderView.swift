@@ -9,7 +9,7 @@ struct WorkoutBuilderView: View {
     @EnvironmentObject private var store: WorkoutStore
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissSheet) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var name = "My intervals"

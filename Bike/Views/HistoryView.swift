@@ -4,7 +4,7 @@ import SwiftUI
 struct HistoryView: View {
     @EnvironmentObject private var store: RideStore
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissSheet) private var dismiss
     @Environment(\.units) private var units
     @State private var selectedID: UUID?
     @State private var exportMessage: String?

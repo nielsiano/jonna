@@ -68,21 +68,45 @@ struct HomeView: View {
                 .keyboardShortcut(.escape, modifiers: [])
                 .opacity(0)
         }
+        .disabled(sheet != nil)   // keeps home shortcuts (Return, Esc) from firing behind a modal
         .onAppear { trainer.reconnectLast() }
-        .sheet(item: $sheet) { sheet in
-            Group {
-                switch sheet {
-                case .trainer: TrainerSheet()
-                case .settings: SettingsView()
-                case .history: HistoryView()
-                case .builder(let w): WorkoutBuilderView(editing: w) { selectedWorkoutID = $0.id }
+        #if os(macOS)
+        // In-window modal instead of a system sheet, so a click on the backdrop closes it.
+        .overlay {
+            if let sheet {
+                ZStack {
+                    Color.black.opacity(0.28)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { self.sheet = nil }
+                    sheetContent(sheet)
+                        .background(theme.background)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .shadow(color: .black.opacity(0.25), radius: 40, y: 16)
+                        .padding(24)
                 }
+                .transition(.opacity)
             }
-            .environment(\.theme, theme)
-            .environment(\.units, settings.units)
-            .preferredColorScheme(settings.colorScheme)
-            .focusEffectDisabled()
         }
+        .animation(.easeOut(duration: 0.16), value: sheet?.id)
+        #else
+        .sheet(item: $sheet) { sheetContent($0).preferredColorScheme(settings.colorScheme) }
+        #endif
+    }
+
+    private func sheetContent(_ sheet: Sheet) -> some View {
+        Group {
+            switch sheet {
+            case .trainer: TrainerSheet()
+            case .settings: SettingsView()
+            case .history: HistoryView()
+            case .builder(let w): WorkoutBuilderView(editing: w) { selectedWorkoutID = $0.id }
+            }
+        }
+        .environment(\.theme, theme)
+        .environment(\.units, settings.units)
+        .environment(\.dismissSheet, { self.sheet = nil })
+        .focusEffectDisabled()
     }
 
     // MARK: - Sections

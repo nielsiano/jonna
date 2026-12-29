@@ -3,7 +3,7 @@ import SwiftUI
 struct TrainerSheet: View {
     @EnvironmentObject private var trainer: TrainerManager
     @Environment(\.theme) private var theme
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissSheet) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
