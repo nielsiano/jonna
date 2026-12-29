@@ -67,13 +67,6 @@ paste it in **Settings → ANT+**.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/ride-wout.png" alt="VO2max workout, Wout light" width="900">
-  <br><sub>VO2max workout · Wout, light</sub>
-</p>
-
-<br>
-
-<p align="center">
   <img src="docs/screenshots/summary.png" alt="Ride summary" width="900">
   <br><sub>Ride summary</sub>
 </p>
