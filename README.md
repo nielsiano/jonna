@@ -79,13 +79,6 @@ paste it in **Settings → ANT+**.
 <br>
 
 <p align="center">
-  <img src="docs/screenshots/ride-monolith.png" alt="VO2max workout, Monolith theme" width="900">
-  <br><sub>VO2max workout · Monolith</sub>
-</p>
-
-<br>
-
-<p align="center">
   <img src="docs/screenshots/summary.png" alt="Ride summary" width="900">
   <br><sub>Ride summary</sub>
 </p>
