@@ -122,9 +122,12 @@ enum TCXExporter {
         return """
         <?xml version="1.0" encoding="UTF-8"?>
         <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" \
-        xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
+        xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2" \
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
         <Activities><Activity Sport="Biking"><Id>\(startString)</Id>
         \(laps)<Notes>\(escape(ride.title)) — indoor ride recorded with Jonna</Notes>
+        <Creator xsi:type="Device_t"><Name>Jonna</Name><UnitId>0</UnitId><ProductID>0</ProductID>\
+        <Version><VersionMajor>1</VersionMajor><VersionMinor>0</VersionMinor></Version></Creator>
         </Activity></Activities>
         </TrainingCenterDatabase>
         """

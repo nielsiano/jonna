@@ -10,6 +10,7 @@ struct RideView: View {
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var session: RideSession
     @State private var confirmEnd = false
+    @State private var showSettings = false
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var activity: Any?
@@ -32,6 +33,41 @@ struct RideView: View {
     }
 
     var body: some View {
+        hud
+            // Settings apply mid-ride, so ERG can be switched off or FTP corrected without ending the ride.
+            .onChange(of: settings.ftp) { session.apply(settings) }
+            .onChange(of: settings.riderWeight) { session.apply(settings) }
+            .onChange(of: settings.units) { session.apply(settings) }
+            .onChange(of: settings.zones) { session.apply(settings) }
+            .onChange(of: settings.ergMode) { session.apply(settings) }
+            .onChange(of: settings.autoPause) { session.apply(settings) }
+            .onChange(of: settings.soundCues) { session.apply(settings) }
+            #if os(macOS)
+            .disabled(showSettings)   // keeps ride shortcuts (Space, Esc) from firing behind the modal
+            // In-window modal like on the home screen; the ride keeps running behind it.
+            .overlay {
+                if showSettings {
+                    ZStack {
+                        Color.black.opacity(0.28)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture { showSettings = false }
+                        settingsSheet
+                            .background(theme.background)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .shadow(color: .black.opacity(0.25), radius: 40, y: 16)
+                            .padding(24)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.16), value: showSettings)
+            #else
+            .sheet(isPresented: $showSettings) { settingsSheet.preferredColorScheme(settings.colorScheme) }
+            #endif
+    }
+
+    private var hud: some View {
         GeometryReader { geo in
             let wide = geo.size.width > geo.size.height * 1.15
             let s = min(geo.size.width / (wide ? 1400 : 800), geo.size.height / 900)   // layout scale
@@ -83,7 +119,8 @@ struct RideView: View {
         .onContinuousHover { _ in showControls() }
         .onTapGesture { showControls() }
         .onChange(of: session.lapNumber) { _, _ in
-            guard let lap = session.lastLap else { return }
+            // Workout steps lap on their own; only laps the rider takes get a toast.
+            guard session.lastLapManual, let lap = session.lastLap else { return }
             withAnimation(.snappy) { lapToast = lap }
             Task {
                 try? await Task.sleep(for: .seconds(6))
@@ -112,6 +149,14 @@ struct RideView: View {
         } message: {
             Text("\(Fmt.clock(session.elapsed)) · \(units.distanceLabel(session.distanceKm)) · \(session.avgPower) W avg")
         }
+    }
+
+    private var settingsSheet: some View {
+        SettingsView()
+            .environment(\.theme, theme)
+            .environment(\.units, settings.units)
+            .environment(\.dismissSheet, { showSettings = false })
+            .focusEffectDisabled()
     }
 
     // MARK: - Panels
@@ -151,6 +196,7 @@ struct RideView: View {
                     Button("Full screen") { toggleFullScreen() }
                         .keyboardShortcut("f", modifiers: [])
                 }
+                Button("Settings") { showSettings = true }.keyboardShortcut(",", modifiers: .command)
                 Button("End") { session.state == .ready ? finish(save: false) : (confirmEnd = true) }
         }
         .buttonStyle(HUDButtonStyle())

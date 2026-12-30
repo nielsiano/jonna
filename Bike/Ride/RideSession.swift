@@ -61,13 +61,14 @@ final class RideSession: ObservableObject {
     let workout: Workout?
     let route: Route
     let goal: RideGoal
-    let ftp: Int
-    let riderWeight: Double
-    let units: UnitSystem
-    let zones: Zones
-    let ergMode: Bool
-    let autoPause: Bool
-    let soundCues: Bool
+    // From Settings; `apply(_:)` updates them when Settings change mid-ride.
+    @Published private(set) var ftp: Int
+    @Published private(set) var riderWeight: Double
+    @Published private(set) var units: UnitSystem
+    @Published private(set) var zones: Zones
+    @Published private(set) var ergMode: Bool
+    @Published private(set) var autoPause: Bool
+    @Published private(set) var soundCues: Bool
 
     @Published private(set) var state: State = .ready
     @Published private(set) var elapsed = 0            // moving seconds
@@ -88,6 +89,8 @@ final class RideSession: ObservableObject {
     @Published private(set) var elevationGain = 0.0
     @Published var intensity = 1.0                     // workout target scale, ±5% steps
     @Published private(set) var lapStarts = [0]        // indices into `watts` where each lap began
+    private(set) var lastLapManual = false             // false when the latest lap came from a workout step
+    private var lapStep: Int? = 0                      // workout step the current lap belongs to
 
     private(set) var samples: [RideSample] = []
     private let recordID = UUID()   // same id for checkpoints and the final save, so they replace each other
@@ -134,6 +137,25 @@ final class RideSession: ObservableObject {
         updateGrade()
     }
 
+    /// Settings changed mid-ride: switching ERG off releases the trainer to the road, and a new
+    /// FTP or ERG switched on sets the target again.
+    func apply(_ settings: AppSettings) {
+        let ergReleased = ergMode && !settings.ergMode
+        ftp = settings.ftp
+        riderWeight = settings.riderWeight
+        units = settings.units
+        zones = settings.zones
+        ergMode = settings.ergMode
+        autoPause = settings.autoPause
+        soundCues = settings.soundCues
+        guard state != .ready, state != .finished else { return }
+        if ergReleased, workout != nil {
+            trainer.resetResistance()
+            updateGrade()
+        }
+        updateERG()
+    }
+
     func togglePause() {
         switch state {
         case .running, .autoPaused: state = .paused
@@ -156,6 +178,7 @@ final class RideSession: ObservableObject {
     /// Closes the current lap and starts a new one.
     func lap() {
         guard state != .ready, state != .finished, let last = lapStarts.last, watts.count > last else { return }
+        lastLapManual = true
         lapStarts.append(watts.count)
         if soundCues { Cue.lap.play() }
     }
@@ -336,9 +359,16 @@ final class RideSession: ObservableObject {
         }
 
         elapsed += 1
-        if workout != nil {
+        if let workout {
             workoutTime += 1
             playCues()
+            // Every workout step is its own lap, so exports split the ride the way it was planned.
+            let step = workout.position(at: workoutTime - 1)?.index
+            if step != lapStep, let last = lapStarts.last, watts.count > last {
+                lastLapManual = false
+                lapStarts.append(watts.count)
+            }
+            lapStep = step
         }
 
         watts.append(p)

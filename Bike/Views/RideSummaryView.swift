@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 #if os(macOS)
 import AppKit
 import UniformTypeIdentifiers
@@ -31,11 +32,13 @@ struct RideSummaryContent: View {
     let ride: RideRecord
     @Binding var exportMessage: String?
     var onDone: (() -> Void)?
+    var forImage = false   // the shareable PNG: no buttons or messages
     @Environment(\.units) private var units
     @Environment(\.theme) private var theme
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var settings: AppSettings
-    @State private var tcxFile: URL?   // iOS share sheet; built once per ride, not on every render
+    @State private var fitFile: URL?   // iOS share sheet; built once per ride, not on every render
+    @State private var imageFile: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -49,20 +52,9 @@ struct RideSummaryContent: View {
                     HUDLabel(text: ride.start.formatted(date: .complete, time: .shortened), color: theme.dim)
                 }
                 Spacer()
-                #if os(macOS)
-                Button("Export TCX…") { RideExport.saveTCX(ride) }.buttonStyle(HUDButtonStyle())
-                Button("Upload to Strava") { exportMessage = RideExport.sendToStrava(ride) }.buttonStyle(HUDButtonStyle())
-                #else
-                if let file = tcxFile {
-                    ShareLink(item: file) { Text("Export TCX") }.buttonStyle(HUDButtonStyle())
-                }
-                Link("Strava upload", destination: RideExport.stravaUpload).buttonStyle(HUDButtonStyle())
-                #endif
-                if let onDone {
-                    Button("Done", action: onDone).buttonStyle(HUDButtonStyle(prominent: true, large: false)).keyboardShortcut(.defaultAction)
-                }
+                if !forImage { actions }
             }
-            if let exportMessage {
+            if let exportMessage, !forImage {
                 Text(exportMessage).font(theme.labelFont(12)).foregroundStyle(theme.inZone)
             }
 
@@ -123,7 +115,7 @@ struct RideSummaryContent: View {
                     Text("Estimated FTP \(ftp) W").font(theme.numberFont(20)).foregroundStyle(theme.inZone)
                     Text("now \(settings.ftp) W").font(theme.labelFont(12)).foregroundStyle(theme.dim)
                     Spacer()
-                    if ftp != settings.ftp {
+                    if ftp != settings.ftp, !forImage {
                         Button("Set as FTP") { settings.ftp = ftp }.buttonStyle(HUDButtonStyle())
                     }
                 }
@@ -169,8 +161,60 @@ struct RideSummaryContent: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         #if os(iOS)
-        .task(id: ride.id) { tcxFile = RideExport.temporaryTCX(ride) }
+        .task(id: ride.id) {
+            fitFile = RideExport.temporaryFIT(ride)
+            imageFile = summaryPNG.flatMap { RideExport.temporaryPNG($0, for: ride) }
+        }
         #endif
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        #if os(macOS)
+        Button("Save image…") { summaryPNG.map { RideExport.savePNG($0, for: ride) } }.buttonStyle(HUDButtonStyle())
+        Button("Export TCX…") { RideExport.saveTCX(ride) }.buttonStyle(HUDButtonStyle())
+        Button("Upload to Strava") { exportMessage = RideExport.sendToStrava(ride) }.buttonStyle(HUDButtonStyle())
+        #else
+        if let file = imageFile {
+            ShareLink(item: file) { Text("Share image") }.buttonStyle(HUDButtonStyle())
+        }
+        if let file = fitFile {
+            ShareLink(item: file) { Text("Export FIT") }.buttonStyle(HUDButtonStyle())
+        }
+        Link("Strava upload", destination: RideExport.stravaUpload).buttonStyle(HUDButtonStyle())
+        #endif
+        if let onDone {
+            Button("Done", action: onDone).buttonStyle(HUDButtonStyle(prominent: true, large: false)).keyboardShortcut(.defaultAction)
+        }
+    }
+
+    @MainActor
+    private var summaryPNG: Data? {
+        Self.png(for: ride, settings: settings, theme: theme, units: units, colorScheme: colorScheme)
+    }
+
+    /// The summary as a 2× PNG in the given theme, without buttons, for sharing.
+    @MainActor
+    static func png(for ride: RideRecord, settings: AppSettings, theme: Theme, units: UnitSystem,
+                    colorScheme: ColorScheme) -> Data? {
+        let content = VStack(spacing: 20) {
+            RideSummaryContent(ride: ride, exportMessage: .constant(nil), forImage: true)
+            HStack { Spacer(); LogoStamp() }
+        }
+        .padding(40)
+        .frame(width: 1280)
+        .background(HUDBackground())
+        .environmentObject(settings)
+        .environment(\.theme, theme)
+        .environment(\.units, units)
+        .environment(\.colorScheme, colorScheme)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { return nil }
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dest, image, nil)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 }
 
@@ -181,11 +225,11 @@ extension RideSummaryContent {
         return zoneBars("Time in power zones", names: Zones.powerNames, seconds: seconds, palette: Array(1...7))
     }
 
-    /// Time spent in each heart-rate zone; time below Z1 isn't counted.
+    /// Time spent in each heart-rate zone.
     var heartZonesPanel: some View {
         let zones = ride.samples.compactMap { $0.heartRate.flatMap(settings.zones.heartZone) }
-        let seconds = (1...5).map { z in zones.filter { $0 == z }.count }
-        return zoneBars("Time in heart-rate zones", names: Zones.heartNames, seconds: seconds, palette: [1, 2, 3, 4, 6])
+        let seconds = (1...7).map { z in zones.filter { $0 == z }.count }
+        return zoneBars("Time in heart-rate zones", names: Zones.heartNames, seconds: seconds, palette: Array(1...7))
     }
 
     /// Soft pastel bars that fade to the right, one per zone.
@@ -200,7 +244,7 @@ extension RideSummaryContent {
                 HStack(spacing: 12) {
                     Text("Z\(z) \(names[z - 1])")
                         .font(theme.labelFont(12)).foregroundStyle(theme.label)
-                        .frame(width: 110, alignment: .leading)
+                        .frame(width: 140, alignment: .leading)
                     GeometryReader { geo in
                         Capsule()
                             .fill(LinearGradient(colors: [color, color.opacity(0.35)], startPoint: .leading, endPoint: .trailing))
@@ -231,14 +275,33 @@ extension RideSummaryContent {
 enum RideExport {
     static let stravaUpload = URL(string: "https://www.strava.com/upload/select")!
 
-    /// Writes the TCX to a temporary file (for the iOS share sheet).
-    static func temporaryTCX(_ ride: RideRecord) -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(TCXExporter.fileName(for: ride))
-        guard (try? TCXExporter.tcx(for: ride).write(to: url, atomically: true, encoding: .utf8)) != nil else { return nil }
+    /// Writes the FIT to a temporary file (for the iOS share sheet). FIT rather than TCX so Strava
+    /// files it as a Virtual Ride.
+    static func temporaryFIT(_ ride: RideRecord) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(FITExporter.fileName(for: ride))
+        guard (try? FITExporter.fit(for: ride).write(to: url, options: .atomic)) != nil else { return nil }
         return url
     }
 
+    static func imageFileName(for ride: RideRecord) -> String {
+        TCXExporter.fileName(for: ride).replacingOccurrences(of: ".tcx", with: ".png")
+    }
+
+    /// Writes the summary image to a temporary file (for the iOS share sheet).
+    static func temporaryPNG(_ png: Data, for ride: RideRecord) -> URL? {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(imageFileName(for: ride))
+        return (try? png.write(to: url, options: .atomic)) != nil ? url : nil
+    }
+
     #if os(macOS)
+    static func savePNG(_ png: Data, for ride: RideRecord) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = imageFileName(for: ride)
+        panel.allowedContentTypes = [.png]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? png.write(to: url, options: .atomic)
+    }
+
     static func saveTCX(_ ride: RideRecord) {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = TCXExporter.fileName(for: ride)
@@ -247,12 +310,13 @@ enum RideExport {
         try? TCXExporter.tcx(for: ride).write(to: url, atomically: true, encoding: .utf8)
     }
 
-    /// Writes the TCX to Downloads, reveals it, and opens Strava's upload page.
+    /// Writes a FIT to Downloads, reveals it, and opens Strava's upload page. FIT rather than TCX
+    /// so Strava files it as a Virtual Ride without any editing.
     static func sendToStrava(_ ride: RideRecord) -> String {
         let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let url = dir.appendingPathComponent(TCXExporter.fileName(for: ride))
+        let url = dir.appendingPathComponent(FITExporter.fileName(for: ride))
         do {
-            try TCXExporter.tcx(for: ride).write(to: url, atomically: true, encoding: .utf8)
+            try FITExporter.fit(for: ride).write(to: url, options: .atomic)
         } catch {
             return "Could not write file: \(error.localizedDescription)"
         }

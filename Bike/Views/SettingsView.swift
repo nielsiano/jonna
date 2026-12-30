@@ -140,25 +140,30 @@ struct SettingsView: View {
             }
 
             section("Heart-rate zones") {
-                row("Max heart rate", detail: "Your highest measured heart rate; zones are a share of it") {
-                    ValueStepper(value: "\(settings.zones.maxHR) bpm") {
-                        settings.zones.maxHR = max(120, settings.zones.maxHR - 1)
+                row("Threshold heart rate", detail: "Roughly your average over a hard 30-minute effort; zones are a share of it") {
+                    ValueStepper(value: "\(settings.zones.thresholdHR) bpm") {
+                        settings.zones.thresholdHR = max(100, settings.zones.thresholdHR - 1)
                     } plus: {
-                        settings.zones.maxHR = min(230, settings.zones.maxHR + 1)
+                        settings.zones.thresholdHR = min(220, settings.zones.thresholdHR + 1)
                     }
                 }
-                ForEach(1...5, id: \.self) { z in
+                ForEach(1...7, id: \.self) { z in
                     let range = settings.zones.heartRange(z)
-                    row("Z\(z) \(Zones.heartNames[z - 1])",
-                        detail: "\(range.low)–\(range.high)% of max · \(settings.zones.bpm(range.low))–\(settings.zones.bpm(range.high) - (z < 5 ? 1 : 0)) bpm") {
-                        ValueStepper(value: "from \(settings.zones.heartBounds[z - 1])%") {
-                            settings.zones.setHeartBound(z - 1, to: settings.zones.heartBounds[z - 1] - 1)
-                        } plus: {
-                            settings.zones.setHeartBound(z - 1, to: settings.zones.heartBounds[z - 1] + 1)
+                    let bpm = settings.zones.bpm
+                    let detail = z == 1 ? "Below \(range.high!)% of threshold · up to \(bpm(range.high!) - 1) bpm"
+                        : range.high.map { "\(range.low)–\($0)% of threshold · \(bpm(range.low))–\(bpm($0) - 1) bpm" }
+                        ?? "From \(range.low)% of threshold · \(bpm(range.low))+ bpm"
+                    row("Z\(z) \(Zones.heartNames[z - 1])", detail: detail) {
+                        if z > 1 {
+                            ValueStepper(value: "from \(settings.zones.heartBounds[z - 2])%") {
+                                settings.zones.setHeartBound(z - 2, to: settings.zones.heartBounds[z - 2] - 1)
+                            } plus: {
+                                settings.zones.setHeartBound(z - 2, to: settings.zones.heartBounds[z - 2] + 1)
+                            }
                         }
                     }
                 }
-                resetRow("Five zones at 50, 60, 70, 80 and 90% of max") {
+                resetRow("Friel's seven zones from threshold, as on intervals.icu") {
                     settings.zones.heartBounds = Zones.defaultHeartBounds
                 }
             }

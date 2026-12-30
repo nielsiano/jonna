@@ -65,3 +65,26 @@ struct Logo: View {
         }
     }
 }
+
+/// The wordmark small and still, stamped in the corner of shared ride images.
+struct LogoStamp: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("JONNA")
+                    .font(theme.numberFont(20))
+                    .foregroundStyle(theme.accent)
+                    .glow(theme.accent, theme, scale: 0.5)
+                Rectangle()
+                    .fill(theme.accent.opacity(0.5))
+                    .frame(height: 1)
+            }
+            .fixedSize()
+            Rectangle()
+                .fill(theme.markerColor)
+                .frame(width: 6, height: 6)
+        }
+    }
+}

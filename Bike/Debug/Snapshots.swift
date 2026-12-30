@@ -76,17 +76,21 @@ enum Snapshots {
             for tab in SettingsView.Tab.allCases {
                 sandbox.set(tab.rawValue, forKey: "settingsTab")
                 render(tab == .general ? "settings" : "settings-\(tab.rawValue.lowercased())",
-                       CGSize(width: 600, height: tab == .zones ? 1100 : 760), SettingsView())
+                       CGSize(width: 600, height: tab == .zones ? 1220 : 760), SettingsView())
             }
             render("trainer", CGSize(width: 560, height: 600), TrainerSheet())
             render("builder", CGSize(width: 640, height: 900), WorkoutBuilderView(editing: nil) { _ in })
             if let record = s2.finish() {
                 render("summary", CGSize(width: 1280, height: 1250), RideSummaryView(ride: record))
+                try? RideSummaryContent.png(for: record, settings: settings, theme: theme, units: settings.units,
+                                            colorScheme: dark ? .dark : .light)?
+                    .write(to: dir.appendingPathComponent("\(prefix)-summary-image.png"))
                 render("history-empty", CGSize(width: 1100, height: 720),
                        HistoryView().environmentObject(RideStore(preview: [])))
                 render("history", CGSize(width: 1100, height: 720),
                        HistoryView().environmentObject(RideStore(preview: [record, { var r = record; r.id = UUID(); return r }()])))
                 try? TCXExporter.tcx(for: record).write(to: dir.appendingPathComponent("\(prefix)-ride.tcx"), atomically: true, encoding: .utf8)
+                try? FITExporter.fit(for: record).write(to: dir.appendingPathComponent("\(prefix)-ride.fit"))
             }
           }
         }
